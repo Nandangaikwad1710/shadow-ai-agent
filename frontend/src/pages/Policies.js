@@ -102,10 +102,11 @@ export default function Policies() {
               Create Policy
             </Button>
           </DialogTrigger>
-          <DialogContent className="bg-[#15161C] border-white/10 max-w-2xl">
+          <DialogContent className="bg-[#15161C] border-white/10 max-w-2xl" aria-describedby="add-policy-description">
             <DialogHeader>
               <DialogTitle>Create New Policy</DialogTitle>
             </DialogHeader>
+            <p id="add-policy-description" className="sr-only">Form to create a new AI governance policy</p>
             <form onSubmit={handleAddPolicy} className="space-y-4">
               <div>
                 <Label htmlFor="title">Policy Title</Label>
