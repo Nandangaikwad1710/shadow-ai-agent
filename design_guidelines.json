@@ -1,0 +1,129 @@
+{
+  "design_system": {
+    "identity": {
+      "name": "Shadow AI Governance",
+      "archetype": "The Shadow Watchtower",
+      "vibe": "Vigilant, Precise, Illuminating",
+      "principles": [
+        "Fusion: Cyber-security density meets Swiss clarity",
+        "Emotion: Trust through precision, not decoration",
+        "Content: Data is the hero; UI is the frame",
+        "Contrast: High-contrast borders over soft shadows"
+      ]
+    },
+    "typography": {
+      "font_family": {
+        "headings": "Chivo, sans-serif",
+        "body": "IBM Plex Sans, sans-serif",
+        "mono": "JetBrains Mono, monospace"
+      },
+      "weights": {
+        "headings": "700 (Bold) or 900 (Black)",
+        "body": "400 (Regular) and 500 (Medium)"
+      },
+      "rules": [
+        "Headings > 32px must use tracking-tight",
+        "Overlines/Labels must be Uppercase + tracking-widest + text-xs",
+        "Line height: leading-none for headers, leading-relaxed for body",
+        "Never use Inter for headings"
+      ]
+    },
+    "colors": {
+      "palette": {
+        "mode": "hybrid (Dark Dashboard, Light Reports)",
+        "primary": {
+          "name": "Electric Indigo",
+          "hex": "#6366F1",
+          "usage": "Primary Actions, Active States, Brand Moments"
+        },
+        "background": {
+          "dark": "#0B0C10",
+          "light": "#FFFFFF",
+          "paper_dark": "#15161C",
+          "paper_light": "#F8FAFC"
+        },
+        "functional": {
+          "critical": "#EF4444",
+          "high": "#F59E0B",
+          "medium": "#3B82F6",
+          "low": "#10B981",
+          "neutral": "#64748B"
+        }
+      },
+      "rules": [
+        "Never use pure black (#000000) - use #0B0C10",
+        "Gradients are FORBIDDEN for backgrounds. Use solid colors + noise texture",
+        "Borders must be visible: border-white/10 (dark) or border-black/10 (light)",
+        "Text contrast must meet APCA standards"
+      ]
+    },
+    "layout": {
+      "grid_system": {
+        "dashboard": "Bento Grid Mode B (High Density)",
+        "marketing": "Tetris Grid Mode A (Asymmetry)"
+      },
+      "spacing": {
+        "scale": "Tailwind Scale (p-4, p-6, p-8, p-12)",
+        "rule": "Containers with borders MUST have internal padding (p-6 min)"
+      },
+      "alignment": {
+        "default": "Left-aligned",
+        "headings": "Left-aligned (never center unless marketing hero)",
+        "numbers": "Right-aligned (tabular)"
+      }
+    },
+    "components": {
+      "style": "Glassmorphism (Crystal Variant) for Dark Mode, Swiss Brutalist for Light Mode",
+      "radius": "rounded-sm (2px) or rounded-md (6px) - Keep it sharp",
+      "shadows": "shadow-none (use borders) or shadow-2xl (for floating elements)",
+      "specifics": {
+        "cards": "bg-card/50 backdrop-blur-xl border border-white/10",
+        "buttons": "h-10 px-6 font-medium tracking-wide uppercase text-xs",
+        "inputs": "bg-background/50 border-white/20 focus:border-primary focus:ring-1 focus:ring-primary",
+        "tables": "dense, row-hover effects, mono-font for data cells"
+      }
+    },
+    "visual_enhancers": {
+      "textures": "Subtle noise overlay on dark backgrounds",
+      "effects": [
+        "Tracing Beam borders for critical alerts",
+        "Scanlines (opacity 0.02) for 'Terminal' feel in detailed views"
+      ],
+      "motion": {
+        "hover": "translate-y-[-2px] duration-200 ease-out",
+        "entrance": "staggered fade-in-up",
+        "reduced_motion": "respect prefers-reduced-motion"
+      }
+    },
+    "assets": {
+      "icons": "Phosphor Icons (Duotone) or Lucide React",
+      "images": {
+        "ai_discovery_hero": {
+          "url": "https://images.unsplash.com/photo-1759661881353-5b9cc55e1cf4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODF8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGRhdGElMjBuZXR3b3JrJTIwc2VjdXJpdHl8ZW58MHx8fHwxNzY4NjY4MzM1fDA&ixlib=rb-4.1.0&q=85",
+          "alt": "Abstract code monitor",
+          "usage": "Hero section for AI Discovery or Login background"
+        },
+        "risk_assessment_visual": {
+          "url": "https://images.unsplash.com/photo-1664526937033-fe2c11f1be25?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODF8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMGRhdGElMjBuZXR3b3JrJTIwc2VjdXJpdHl8ZW58MHx8fHwxNzY4NjY4MzM1fDA&ixlib=rb-4.1.0&q=85",
+          "alt": "Data diagram",
+          "usage": "Risk Assessment module header"
+        },
+        "policy_team": {
+          "url": "https://images.pexels.com/photos/3183153/pexels-photo-3183153.jpeg",
+          "alt": "Team meeting",
+          "usage": "Policy Management or 'Report Tool' section"
+        }
+      }
+    },
+    "universal_guidelines": [
+      "Avoid 'AI Slop': No generic centered layouts, no default blue gradients.",
+      "Dark colors must be solid or textured, NOT gradients.",
+      "Use z-index hierarchy to create depth.",
+      "Do NOT apply 'transition: all'. Animate specific properties.",
+      "Do NOT center align the App container.",
+      "Use 'sonner' for toasts.",
+      "All interactive elements must have data-testid attributes."
+    ],
+    "instructions_to_main_agent": "You are building a high-density security dashboard. Prioritize data visibility. Use the 'Bento Grid' layout. Implement the 'Crystal Glass' effect for cards in dark mode. Use the provided image URLs for specific sections. Ensure all text meets APCA contrast standards."
+  }
+}
