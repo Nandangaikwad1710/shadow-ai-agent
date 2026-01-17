@@ -118,10 +118,11 @@ export default function Tools() {
               Add Tool
             </Button>
           </DialogTrigger>
-          <DialogContent className="bg-[#15161C] border-white/10">
+          <DialogContent className="bg-[#15161C] border-white/10" aria-describedby="add-tool-description">
             <DialogHeader>
               <DialogTitle>Add New AI Tool</DialogTitle>
             </DialogHeader>
+            <p id="add-tool-description" className="sr-only">Form to add a new AI tool to the inventory</p>
             <form onSubmit={handleAddTool} className="space-y-4">
               <div>
                 <Label htmlFor="name">Tool Name</Label>
