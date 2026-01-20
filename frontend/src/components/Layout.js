@@ -3,7 +3,7 @@ import { Shield, LayoutDashboard, Package, FileText, AlertTriangle, PlusCircle, 
 
 const navItems = [
   { path: "/", label: "Dashboard", icon: LayoutDashboard },
-  { path: "/employees", label: "Employees", icon: Package },
+  { path: "/employees", label: "Employees", icon: Users },
   { path: "/tools", label: "AI Tools", icon: Package },
   { path: "/policies", label: "Policies", icon: FileText },
   { path: "/reports", label: "Reports", icon: AlertTriangle },
