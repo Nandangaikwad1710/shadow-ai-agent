@@ -441,6 +441,137 @@ async def get_activities():
         activities = result.scalars().all()
         return [Activity.model_validate(activity) for activity in activities]
 
+# ============ EMPLOYEE MONITORING ENDPOINTS ============
+
+@api_router.post("/employees/register", response_model=Employee)
+async def register_employee(input: EmployeeRegister):
+    async with async_session() as session:
+        # Check if employee already exists
+        result = await session.execute(
+            select(EmployeeDB).where(EmployeeDB.email == input.email)
+        )
+        existing = result.scalar_one_or_none()
+        
+        if existing:
+            # Update existing employee
+            existing.last_seen = datetime.now(timezone.utc).isoformat()
+            existing.status = "Active"
+            existing.machine_id = input.machine_id
+            await session.commit()
+            return Employee.model_validate(existing)
+        
+        # Create new employee
+        employee = Employee(
+            **input.model_dump(),
+            registered_date=datetime.now(timezone.utc).isoformat(),
+            last_seen=datetime.now(timezone.utc).isoformat()
+        )
+        db_employee = EmployeeDB(**employee.model_dump())
+        session.add(db_employee)
+        await session.commit()
+        
+        return employee
+
+@api_router.post("/employees/{employee_id}/heartbeat")
+async def employee_heartbeat(employee_id: str):
+    async with async_session() as session:
+        result = await session.execute(
+            select(EmployeeDB).where(EmployeeDB.id == employee_id)
+        )
+        employee = result.scalar_one_or_none()
+        
+        if not employee:
+            raise HTTPException(status_code=404, detail="Employee not found")
+        
+        employee.last_seen = datetime.now(timezone.utc).isoformat()
+        employee.status = "Active"
+        await session.commit()
+        
+        return {"status": "ok", "last_seen": employee.last_seen}
+
+@api_router.post("/employees/{employee_id}/activity")
+async def log_employee_activity(employee_id: str, input: EmployeeActivityCreate):
+    async with async_session() as session:
+        # Verify employee exists
+        result = await session.execute(
+            select(EmployeeDB).where(EmployeeDB.id == employee_id)
+        )
+        employee = result.scalar_one_or_none()
+        
+        if not employee:
+            raise HTTPException(status_code=404, detail="Employee not found")
+        
+        # Create activity
+        activity = EmployeeActivity(
+            employee_id=employee_id,
+            **input.model_dump(),
+            timestamp=datetime.now(timezone.utc).isoformat()
+        )
+        db_activity = EmployeeActivityDB(**activity.model_dump())
+        session.add(db_activity)
+        
+        # Update employee last seen
+        employee.last_seen = datetime.now(timezone.utc).isoformat()
+        
+        await session.commit()
+        
+        return {"status": "logged", "activity_id": activity.id}
+
+@api_router.get("/employees", response_model=List[Employee])
+async def get_employees():
+    async with async_session() as session:
+        result = await session.execute(select(EmployeeDB))
+        employees = result.scalars().all()
+        return [Employee.model_validate(emp) for emp in employees]
+
+@api_router.get("/employees/{employee_id}/activities", response_model=List[EmployeeActivity])
+async def get_employee_activities(employee_id: str, limit: int = 100):
+    async with async_session() as session:
+        result = await session.execute(
+            select(EmployeeActivityDB)
+            .where(EmployeeActivityDB.employee_id == employee_id)
+            .order_by(EmployeeActivityDB.timestamp.desc())
+            .limit(limit)
+        )
+        activities = result.scalars().all()
+        return [EmployeeActivity.model_validate(act) for act in activities]
+
+@api_router.get("/employees/{employee_id}/stats")
+async def get_employee_stats(employee_id: str):
+    async with async_session() as session:
+        # Get employee info
+        result = await session.execute(
+            select(EmployeeDB).where(EmployeeDB.id == employee_id)
+        )
+        employee = result.scalar_one_or_none()
+        
+        if not employee:
+            raise HTTPException(status_code=404, detail="Employee not found")
+        
+        # Get activity stats
+        activities_result = await session.execute(
+            select(EmployeeActivityDB)
+            .where(EmployeeActivityDB.employee_id == employee_id)
+        )
+        activities = activities_result.scalars().all()
+        
+        # Calculate stats
+        total_activities = len(activities)
+        total_time = sum(act.duration_seconds for act in activities)
+        
+        tools_used = {}
+        for act in activities:
+            tools_used[act.tool_name] = tools_used.get(act.tool_name, 0) + 1
+        
+        return {
+            "employee": Employee.model_validate(employee).model_dump(),
+            "total_activities": total_activities,
+            "total_time_seconds": total_time,
+            "total_time_hours": round(total_time / 3600, 2),
+            "tools_used": tools_used,
+            "most_used_tool": max(tools_used.items(), key=lambda x: x[1])[0] if tools_used else None
+        }
+
 app.include_router(api_router)
 
 app.add_middleware(
