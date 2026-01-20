@@ -1,7 +1,6 @@
 from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
@@ -10,21 +9,73 @@ from typing import List, Optional
 import uuid
 from datetime import datetime, timezone
 from emergentintegrations.llm.chat import LlmChat, UserMessage
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy import Column, String, Integer, DateTime, JSON, Text, select, func
+from sqlalchemy.orm import declarative_base
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+# SQLAlchemy setup
+DATABASE_URL = os.environ['DATABASE_URL']
+engine = create_async_engine(DATABASE_URL, echo=False)
+async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+Base = declarative_base()
 
-app = FastAPI()
-api_router = APIRouter(prefix="/api")
+# Database Models
+class AIToolDB(Base):
+    __tablename__ = 'ai_tools'
+    
+    id = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    category = Column(String, nullable=False)
+    description = Column(Text, nullable=False)
+    risk_score = Column(Integer, default=0)
+    risk_level = Column(String, default="Not Assessed")
+    status = Column(String, default="Active")
+    detected_date = Column(String, nullable=False)
+    last_used = Column(String, nullable=False)
+    users_count = Column(Integer, default=0)
+    department = Column(String, nullable=False)
+    compliance_status = Column(String, default="Pending")
+    notes = Column(Text, default="")
+    ai_assessment = Column(Text, nullable=True)
 
-# ============ MODELS ============
+class PolicyDB(Base):
+    __tablename__ = 'policies'
+    
+    id = Column(String, primary_key=True)
+    title = Column(String, nullable=False)
+    description = Column(Text, nullable=False)
+    rules = Column(JSON, nullable=False)
+    created_date = Column(String, nullable=False)
+    status = Column(String, default="Active")
+    assigned_tools = Column(Integer, default=0)
 
+class ReportDB(Base):
+    __tablename__ = 'reports'
+    
+    id = Column(String, primary_key=True)
+    tool_name = Column(String, nullable=False)
+    category = Column(String, nullable=False)
+    reporter = Column(String, nullable=False)
+    department = Column(String, nullable=False)
+    description = Column(Text, nullable=False)
+    status = Column(String, default="Pending Review")
+    submitted_date = Column(String, nullable=False)
+
+class ActivityDB(Base):
+    __tablename__ = 'activities'
+    
+    id = Column(String, primary_key=True)
+    type = Column(String, nullable=False)
+    description = Column(Text, nullable=False)
+    timestamp = Column(String, nullable=False)
+    severity = Column(String, nullable=False)
+
+# Pydantic Models
 class AITool(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(from_attributes=True)
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     name: str
     category: str
@@ -50,7 +101,7 @@ class AIToolCreate(BaseModel):
     users_count: int = 0
 
 class Policy(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(from_attributes=True)
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     title: str
     description: str
@@ -65,7 +116,7 @@ class PolicyCreate(BaseModel):
     rules: List[str]
 
 class Report(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(from_attributes=True)
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     tool_name: str
     category: str
@@ -83,7 +134,7 @@ class ReportCreate(BaseModel):
     description: str
 
 class Activity(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(from_attributes=True)
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     type: str
     description: str
@@ -95,40 +146,62 @@ class RiskAssessmentRequest(BaseModel):
     category: str
     description: str
 
-# ============ ROUTES ============
+app = FastAPI()
+api_router = APIRouter(prefix="/api")
 
+# Initialize database
+@app.on_event("startup")
+async def startup():
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    logging.info("Database tables created")
+
+@app.on_event("shutdown")
+async def shutdown():
+    await engine.dispose()
+
+# Routes
 @api_router.get("/")
 async def root():
     return {"message": "Shadow AI Governance Platform API"}
 
 @api_router.get("/dashboard/stats")
 async def get_dashboard_stats():
-    tools_count = await db.ai_tools.count_documents({})
-    reports_count = await db.reports.count_documents({})
-    policies_count = await db.policies.count_documents({})
-    critical_tools = await db.ai_tools.count_documents({"risk_level": "Critical"})
-    high_tools = await db.ai_tools.count_documents({"risk_level": "High"})
-    
-    return {
-        "total_tools": tools_count,
-        "total_reports": reports_count,
-        "total_policies": policies_count,
-        "critical_risks": critical_tools,
-        "high_risks": high_tools,
-        "compliance_rate": 78 if tools_count > 0 else 0
-    }
+    async with async_session() as session:
+        tools_count = await session.scalar(select(func.count()).select_from(AIToolDB))
+        reports_count = await session.scalar(select(func.count()).select_from(ReportDB))
+        policies_count = await session.scalar(select(func.count()).select_from(PolicyDB))
+        critical_tools = await session.scalar(
+            select(func.count()).select_from(AIToolDB).where(AIToolDB.risk_level == "Critical")
+        )
+        high_tools = await session.scalar(
+            select(func.count()).select_from(AIToolDB).where(AIToolDB.risk_level == "High")
+        )
+        
+        return {
+            "total_tools": tools_count or 0,
+            "total_reports": reports_count or 0,
+            "total_policies": policies_count or 0,
+            "critical_risks": critical_tools or 0,
+            "high_risks": high_tools or 0,
+            "compliance_rate": 78 if tools_count and tools_count > 0 else 0
+        }
 
 @api_router.get("/tools", response_model=List[AITool])
 async def get_tools():
-    tools = await db.ai_tools.find({}, {"_id": 0}).to_list(1000)
-    return tools
+    async with async_session() as session:
+        result = await session.execute(select(AIToolDB))
+        tools = result.scalars().all()
+        return [AITool.model_validate(tool) for tool in tools]
 
 @api_router.get("/tools/{tool_id}", response_model=AITool)
 async def get_tool(tool_id: str):
-    tool = await db.ai_tools.find_one({"id": tool_id}, {"_id": 0})
-    if not tool:
-        raise HTTPException(status_code=404, detail="Tool not found")
-    return tool
+    async with async_session() as session:
+        result = await session.execute(select(AIToolDB).where(AIToolDB.id == tool_id))
+        tool = result.scalar_one_or_none()
+        if not tool:
+            raise HTTPException(status_code=404, detail="Tool not found")
+        return AITool.model_validate(tool)
 
 @api_router.post("/tools", response_model=AITool)
 async def create_tool(input: AIToolCreate):
@@ -139,17 +212,22 @@ async def create_tool(input: AIToolCreate):
         tool_dict["last_used"] = datetime.now(timezone.utc).isoformat()
     
     tool = AITool(**tool_dict)
-    doc = tool.model_dump()
-    await db.ai_tools.insert_one(doc)
     
-    # Log activity
-    activity = Activity(
-        type="tool_detected",
-        description=f"New AI tool detected: {tool.name}",
-        timestamp=datetime.now(timezone.utc).isoformat(),
-        severity="info"
-    )
-    await db.activities.insert_one(activity.model_dump())
+    async with async_session() as session:
+        db_tool = AIToolDB(**tool.model_dump())
+        session.add(db_tool)
+        
+        # Log activity
+        activity = Activity(
+            type="tool_detected",
+            description=f"New AI tool detected: {tool.name}",
+            timestamp=datetime.now(timezone.utc).isoformat(),
+            severity="info"
+        )
+        db_activity = ActivityDB(**activity.model_dump())
+        session.add(db_activity)
+        
+        await session.commit()
     
     return tool
 
@@ -202,23 +280,25 @@ Format: SCORE: [number] | LEVEL: [level] | ASSESSMENT: [detailed analysis]"""
                 pass
         
         # Update tool
-        await db.ai_tools.update_one(
-            {"id": tool_id},
-            {"$set": {
-                "risk_score": risk_score,
-                "risk_level": risk_level,
-                "ai_assessment": assessment
-            }}
-        )
-        
-        # Log activity
-        activity = Activity(
-            type="risk_assessed",
-            description=f"AI risk assessment completed for {request.tool_name}: {risk_level}",
-            timestamp=datetime.now(timezone.utc).isoformat(),
-            severity="warning" if risk_level in ["Critical", "High"] else "info"
-        )
-        await db.activities.insert_one(activity.model_dump())
+        async with async_session() as session:
+            result = await session.execute(select(AIToolDB).where(AIToolDB.id == tool_id))
+            tool = result.scalar_one_or_none()
+            if tool:
+                tool.risk_score = risk_score
+                tool.risk_level = risk_level
+                tool.ai_assessment = assessment
+                
+                # Log activity
+                activity = Activity(
+                    type="risk_assessed",
+                    description=f"AI risk assessment completed for {request.tool_name}: {risk_level}",
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    severity="warning" if risk_level in ["Critical", "High"] else "info"
+                )
+                db_activity = ActivityDB(**activity.model_dump())
+                session.add(db_activity)
+                
+                await session.commit()
         
         return {
             "risk_score": risk_score,
@@ -231,8 +311,10 @@ Format: SCORE: [number] | LEVEL: [level] | ASSESSMENT: [detailed analysis]"""
 
 @api_router.get("/policies", response_model=List[Policy])
 async def get_policies():
-    policies = await db.policies.find({}, {"_id": 0}).to_list(1000)
-    return policies
+    async with async_session() as session:
+        result = await session.execute(select(PolicyDB))
+        policies = result.scalars().all()
+        return [Policy.model_validate(policy) for policy in policies]
 
 @api_router.post("/policies", response_model=Policy)
 async def create_policy(input: PolicyCreate):
@@ -240,24 +322,31 @@ async def create_policy(input: PolicyCreate):
         **input.model_dump(),
         created_date=datetime.now(timezone.utc).isoformat()
     )
-    doc = policy.model_dump()
-    await db.policies.insert_one(doc)
     
-    # Log activity
-    activity = Activity(
-        type="policy_created",
-        description=f"New policy created: {policy.title}",
-        timestamp=datetime.now(timezone.utc).isoformat(),
-        severity="info"
-    )
-    await db.activities.insert_one(activity.model_dump())
+    async with async_session() as session:
+        db_policy = PolicyDB(**policy.model_dump())
+        session.add(db_policy)
+        
+        # Log activity
+        activity = Activity(
+            type="policy_created",
+            description=f"New policy created: {policy.title}",
+            timestamp=datetime.now(timezone.utc).isoformat(),
+            severity="info"
+        )
+        db_activity = ActivityDB(**activity.model_dump())
+        session.add(db_activity)
+        
+        await session.commit()
     
     return policy
 
 @api_router.get("/reports", response_model=List[Report])
 async def get_reports():
-    reports = await db.reports.find({}, {"_id": 0}).to_list(1000)
-    return reports
+    async with async_session() as session:
+        result = await session.execute(select(ReportDB))
+        reports = result.scalars().all()
+        return [Report.model_validate(report) for report in reports]
 
 @api_router.post("/reports", response_model=Report)
 async def create_report(input: ReportCreate):
@@ -265,24 +354,33 @@ async def create_report(input: ReportCreate):
         **input.model_dump(),
         submitted_date=datetime.now(timezone.utc).isoformat()
     )
-    doc = report.model_dump()
-    await db.reports.insert_one(doc)
     
-    # Log activity
-    activity = Activity(
-        type="report_submitted",
-        description=f"Shadow AI report submitted: {report.tool_name}",
-        timestamp=datetime.now(timezone.utc).isoformat(),
-        severity="warning"
-    )
-    await db.activities.insert_one(activity.model_dump())
+    async with async_session() as session:
+        db_report = ReportDB(**report.model_dump())
+        session.add(db_report)
+        
+        # Log activity
+        activity = Activity(
+            type="report_submitted",
+            description=f"Shadow AI report submitted: {report.tool_name}",
+            timestamp=datetime.now(timezone.utc).isoformat(),
+            severity="warning"
+        )
+        db_activity = ActivityDB(**activity.model_dump())
+        session.add(db_activity)
+        
+        await session.commit()
     
     return report
 
 @api_router.get("/activities", response_model=List[Activity])
 async def get_activities():
-    activities = await db.activities.find({}, {"_id": 0}).sort("timestamp", -1).to_list(50)
-    return activities
+    async with async_session() as session:
+        result = await session.execute(
+            select(ActivityDB).order_by(ActivityDB.timestamp.desc()).limit(50)
+        )
+        activities = result.scalars().all()
+        return [Activity.model_validate(activity) for activity in activities]
 
 app.include_router(api_router)
 
@@ -299,7 +397,3 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
