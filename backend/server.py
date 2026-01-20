@@ -73,6 +73,30 @@ class ActivityDB(Base):
     timestamp = Column(String, nullable=False)
     severity = Column(String, nullable=False)
 
+class EmployeeDB(Base):
+    __tablename__ = 'employees'
+    
+    id = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    email = Column(String, nullable=False, unique=True)
+    department = Column(String, nullable=False)
+    status = Column(String, default="Active")
+    last_seen = Column(String, nullable=True)
+    machine_id = Column(String, nullable=False)
+    registered_date = Column(String, nullable=False)
+
+class EmployeeActivityDB(Base):
+    __tablename__ = 'employee_activities'
+    
+    id = Column(String, primary_key=True)
+    employee_id = Column(String, nullable=False)
+    tool_name = Column(String, nullable=False)
+    category = Column(String, nullable=False)
+    duration_seconds = Column(Integer, default=0)
+    timestamp = Column(String, nullable=False)
+    url = Column(String, nullable=True)
+    window_title = Column(String, nullable=True)
+
 # Pydantic Models
 class AITool(BaseModel):
     model_config = ConfigDict(from_attributes=True)
