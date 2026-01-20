@@ -1,6 +1,8 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import Dashboard from "@/pages/Dashboard";
+import Employees from "@/pages/Employees";
+import EmployeeDetail from "@/pages/EmployeeDetail";
 import Tools from "@/pages/Tools";
 import ToolDetail from "@/pages/ToolDetail";
 import Policies from "@/pages/Policies";
@@ -16,6 +18,8 @@ function App() {
         <Routes>
           <Route path="/" element={<Layout />}>
             <Route index element={<Dashboard />} />
+            <Route path="employees" element={<Employees />} />
+            <Route path="employees/:id" element={<EmployeeDetail />} />
             <Route path="tools" element={<Tools />} />
             <Route path="tools/:id" element={<ToolDetail />} />
             <Route path="policies" element={<Policies />} />
