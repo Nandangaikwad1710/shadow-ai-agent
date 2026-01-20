@@ -165,6 +165,41 @@ class Activity(BaseModel):
     timestamp: str
     severity: str
 
+class Employee(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    email: str
+    department: str
+    status: str = "Active"
+    last_seen: Optional[str] = None
+    machine_id: str
+    registered_date: str
+
+class EmployeeRegister(BaseModel):
+    name: str
+    email: str
+    department: str
+    machine_id: str
+
+class EmployeeActivity(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    employee_id: str
+    tool_name: str
+    category: str
+    duration_seconds: int = 0
+    timestamp: str
+    url: Optional[str] = None
+    window_title: Optional[str] = None
+
+class EmployeeActivityCreate(BaseModel):
+    tool_name: str
+    category: str
+    duration_seconds: int = 0
+    url: Optional[str] = None
+    window_title: Optional[str] = None
+
 class RiskAssessmentRequest(BaseModel):
     tool_name: str
     category: str
