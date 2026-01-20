@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from "react-router-dom";
-import { Shield, LayoutDashboard, Package, FileText, AlertTriangle, PlusCircle } from "lucide-react";
+import { Shield, LayoutDashboard, Package, FileText, AlertTriangle, PlusCircle, Users } from "lucide-react";
 
 const navItems = [
   { path: "/", label: "Dashboard", icon: LayoutDashboard },
